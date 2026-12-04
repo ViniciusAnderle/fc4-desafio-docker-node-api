@@ -48,7 +48,7 @@ services:
             retries: 5
             start_period: 10s
         volumes:
-        - postgres_data:/var/lib/postgresql/data
+            - postgres_data:/var/lib/postgresql/data
 
     adminer:
         image: adminer:5.4.1
