@@ -1,0 +1,99 @@
+services:
+    app:
+        build:
+            context: .
+            dockerfile: Dockerfile
+            target: dev
+        ports:
+            - "${PORT}:3000"
+        env_file:
+            - .env
+        networks:
+            - backend
+        healthcheck:
+            test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+            interval: 30s
+            timeout: 5s
+            retries: 5
+            start_period: 10s
+        depends_on:
+            db:
+                condition: service_healthy
+            migrate:
+                condition: service_completed_successfully
+
+        develop:
+            watch:
+                - action: sync
+                  path: ./src
+                  target: /home/node/app/src
+
+                - action: rebuild
+                  path: ./package.json
+    db:
+        image: postgres:16-alpine
+        restart: unless-stopped
+        networks:
+            - backend
+        expose:
+            - 5432
+        environment:
+            POSTGRES_USER: ${DB_USER:-postgres}
+            POSTGRES_PASSWORD: ${DB_PASSWORD:-postgres123}
+            POSTGRES_DB: ${DB_NAME:-flags}
+        healthcheck:
+            test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+            interval: 10s
+            timeout: 5s
+            retries: 5
+            start_period: 10s
+        volumes:
+        - postgres_data:/var/lib/postgresql/data
+
+    adminer:
+        image: adminer:5.4.1
+        profiles:
+            - tools
+        ports:
+            - "8081:8080"
+        networks:
+            - backend
+        depends_on:
+            db:
+                condition: service_healthy
+
+    migrate:
+        build:
+            context: .
+            dockerfile: Dockerfile
+            target: dev
+
+        command: ["npm", "run", "db:migrate"]
+
+        env_file:
+            - .env
+
+        networks:
+            - backend
+
+        depends_on:
+            db:
+                condition: service_healthy
+
+networks:    
+    backend:
+        driver: bridge
+        ipam:
+            config:
+                - subnet: 172.20.0.0/24
+        labels:
+            com.docker.compose.network: "backend"
+            description: "Rede privada para node e banco de dados"
+
+volumes:
+    postgres_data:
+        driver: local
+        labels:
+            description: "Dados persistentes do PostgreSQL"
+            backup: "daily"
+            critical: "true"
