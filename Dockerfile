@@ -1,4 +1,4 @@
-FROM node:22.0.0-slim AS dev
+FROM node:24-slim AS dev
 
 USER node
 
@@ -16,7 +16,7 @@ COPY --chown=node:node . .
 CMD ["npm", "run", "dev"]
 
 
-FROM node:22.0.0-slim AS build
+FROM node:24-slim AS build
 
 USER node
 
@@ -34,7 +34,7 @@ COPY --chown=node:node . .
 
 RUN [ "npm", "run", "build" ]
 
-FROM node:22-alpine AS production
+FROM dhi.io/node:26-alpine3.23 AS production
 
 ARG VERSION=1.0.0
 ARG SOURCE=https://github.com/ViniciusAnderle/fc4-desafio-docker-node-api
@@ -46,16 +46,11 @@ LABEL org.opencontainers.image.title="fc4-desafio" \
 
 ENV NODE_ENV=production
 
-USER node
 
-RUN mkdir /home/node/app
-
-WORKDIR /home/node/app
+WORKDIR /app
 
 COPY --from=build --chown=node:node /home/node/app/package*.json ./
 
-RUN --mount=type=cache,target=/home/node/.npm,uid=1000,gid=1000 \
-    npm ci --omit=dev
 
 COPY --from=build --chown=node:node /home/node/app/dist ./dist
 
@@ -65,7 +60,7 @@ HEALTHCHECK --interval=30s \
     --timeout=5s \
     --start-period=10s \
     --retries=3 \
-    CMD ["node", "-e", "fetch('http://127.0.0.1:3000/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+    CMD ["node", "-e", "fetch('http://127.0.0.1:${process.env.PORT/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
 
 CMD ["node", "dist/server.js"]
 
